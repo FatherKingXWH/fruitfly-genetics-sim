@@ -1,0 +1,236 @@
+{
+  "DragItem1": [
+    {
+      "Sprite": "农用机前轮胎",
+      "ItemName": "前轮"
+    },
+    {
+      "Sprite": "农用机后轮胎",
+      "ItemName": "后轮"
+    },
+    {
+      "Sprite": "农用机播撒管",
+      "ItemName": "播撒管"
+    },
+    {
+      "Sprite": "农用机收割器",
+      "ItemName": "收割器"
+    },
+    {
+      "Sprite": "农用机驾驶舱",
+      "ItemName": "车身"
+    }
+  ],
+  "DragItem2": [
+    {
+      "Sprite": "小挖掘机A臂",
+      "ItemName": "XWJJ_000"
+    },
+    {
+      "Sprite": "小挖掘机B臂",
+      "ItemName": "XWJJ_001"
+    },
+    {
+      "Sprite": "小挖掘机C臂",
+      "ItemName": "XWJJ_006"
+    },
+    {
+      "Sprite": "小挖掘机D臂",
+      "ItemName": "XWJJ_003"
+    },
+    {
+      "Sprite": "小挖掘机右履带",
+      "ItemName": "右履带"
+    },
+    {
+      "Sprite": "小挖掘机履带链接块",
+      "ItemName": "XWJJ_007"
+    },
+    {
+      "Sprite": "小挖掘机左履带",
+      "ItemName": "左履带"
+    },
+    {
+      "Sprite": "小挖掘机挖斗",
+      "ItemName": "XWJJ_003"
+    },
+    {
+      "Sprite": "小挖掘机连接",
+      "ItemName": "XWJJ_002"
+    },
+    {
+      "Sprite": "小挖掘机驾驶舱",
+      "ItemName": "XWJJ_004"
+    }
+  ],
+  "DragItem3": [
+    {
+      "Sprite": "无人机中转站",
+      "ItemName": "中转站"
+    },
+    {
+      "Sprite": "无人机分电板",
+      "ItemName": "分电板"
+    },
+    {
+      "Sprite": "无人机固定绑带",
+      "ItemName": "固定绑带"
+    },
+    {
+      "Sprite": "无人机报警器",
+      "ItemName": "V报警器"
+    },
+    {
+      "Sprite": "无人机摄像头模块",
+      "ItemName": "摄像头模块"
+    },
+    {
+      "Sprite": "无人机支架A",
+      "ItemName": "ZhiJia_01"
+    },
+    {
+      "Sprite": "无人机支架B",
+      "ItemName": "ZhiJia_02"
+    },
+    {
+      "Sprite": "无人机数传模块",
+      "ItemName": "数传"
+    },
+    {
+      "Sprite": "无人机机架",
+      "ItemName": "机架"
+    },
+    {
+      "Sprite": "无人机电极",
+      "ItemName": "电极"
+    },
+    {
+      "Sprite": "无人机电池",
+      "ItemName": "电池"
+    },
+    {
+      "Sprite": "无人机电调",
+      "ItemName": "电调"
+    },
+    {
+      "Sprite": "无人机螺旋桨",
+      "ItemName": "螺旋桨"
+    },
+    {
+      "Sprite": "无人机起落架",
+      "ItemName": "起落架"
+    },
+    {
+      "Sprite": "无人机超声波模块",
+      "ItemName": "超声波模块"
+    },
+    {
+      "Sprite": "无人机遥控器接收机",
+      "ItemName": "遥控器接收机"
+    },
+    {
+      "Sprite": "无人机飞控板",
+      "ItemName": "飞控板"
+    }
+  ],
+  "DragItem4": [
+    {
+      "Sprite": "机器手臂上部A",
+      "ItemName": "机器手臂上部A"
+    },
+    {
+      "Sprite": "机器手臂上部B2",
+      "ItemName": "机器手臂上部B2"
+    },
+    {
+      "Sprite": "机器手臂上部C3",
+      "ItemName": "机器手臂上部C3"
+    },
+    {
+      "Sprite": "机器手臂上部C4",
+      "ItemName": "机器手臂上部C4"
+    },
+    {
+      "Sprite": "机器手臂上部C5",
+      "ItemName": "机器手臂上部C5"
+    },
+    {
+      "Sprite": "机器手臂底座",
+      "ItemName": "机器手臂底座"
+    },
+    {
+      "Sprite": "机器手臂线",
+      "ItemName": "机器手臂线"
+    }
+  ],
+  "DragItem5": [
+    {
+      "Sprite": "汽车仪表架",
+      "ItemName": "仪表架"
+    },
+    {
+      "Sprite": "汽车保险盖",
+      "ItemName": "保险盖"
+    },
+    {
+      "Sprite": "汽车内饰",
+      "ItemName": "内饰"
+    },
+    {
+      "Sprite": "汽车加强固件",
+      "ItemName": "加强固件"
+    },
+    {
+      "Sprite": "汽车发动机室",
+      "ItemName": "发动机室"
+    },
+    {
+      "Sprite": "汽车后备箱",
+      "ItemName": "后备箱"
+    },
+    {
+      "Sprite": "汽车后座",
+      "ItemName": "后座"
+    },
+    {
+      "Sprite": "汽车外壳",
+      "ItemName": "外壳"
+    },
+    {
+      "Sprite": "汽车底盘",
+      "ItemName": "底盘"
+    },
+    {
+      "Sprite": "汽车挡泥板",
+      "ItemName": "挡泥板"
+    },
+    {
+      "Sprite": "汽车方向盘防尘罩",
+      "ItemName": "方向盘防尘罩"
+    },
+    {
+      "Sprite": "汽车脚垫",
+      "ItemName": "脚垫"
+    },
+    {
+      "Sprite": "汽车蓄电池",
+      "ItemName": "蓄电池"
+    },
+    {
+      "Sprite": "汽车车架",
+      "ItemName": "车架"
+    },
+    {
+      "Sprite": "汽车车灯",
+      "ItemName": "灯"
+    },
+    {
+      "Sprite": "汽车轮胎",
+      "ItemName": "轮胎"
+    },
+    {
+      "Sprite": "汽车防撞梁",
+      "ItemName": "防撞梁"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+# Git LFS：仅追踪超过 GitHub 100MB 限制的 4 个大文件（免费 LFS 额度 1GB，合计约 538MB）
+"Assets/Artworks/Models/角色/马尾女/mawinv(polo衫)-ani.fbx" filter=lfs diff=lfs merge=lfs -text
+"Assets/Artworks/UI.zip" filter=lfs diff=lfs merge=lfs -text
+"Assets/ScriptLibrary/Font_simhei/simhei SDF.asset" filter=lfs diff=lfs merge=lfs -text
+"Assets/Artworks/Models/汽车/QiChe/QiChe3.fbx" filter=lfs diff=lfs merge=lfs -text

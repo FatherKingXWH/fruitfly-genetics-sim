@@ -1,0 +1,15 @@
+{
+    "CourseId": 2000062136,
+    "ExperimentId": 164,
+    "UUID1": "EQN1lr7l",
+    "UUID2": "Emo4B1Zl",
+    "SelectUserIndex": 0,
+    "IsSchoolPlatform": false,
+    "TaskId": "",
+    "StepId": "",
+    "RecordId": "",
+    "AppId": "",
+    "Secret": "",
+    "Ticket": "",
+    "LogSwitch": false
+}
