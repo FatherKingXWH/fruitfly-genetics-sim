@@ -10,6 +10,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -39,6 +40,23 @@ public static class FruitFlyViewerBuilder
     static readonly Color BTN_BG = new Color32(0x2A, 0x33, 0x41, 255);
     static readonly Color BTN_TXT = new Color32(0xE6, 0xEC, 0xF5, 255);
     const string MAT_DIR = "Assets/FruitFlyViewer/Art/Materials";
+    const string MODELS_DIR = "Assets/FruitFlyViewer/Models";
+
+    // 10 个高精度性状模型（6 个原始 + 4 个由二进制贴图补丁合成）
+    static readonly string[] MODEL_FILES = {
+        "野生型灰身红眼长翅雌", "野生型灰身红眼长翅雄",
+        "红眼残翅雌", "红眼残翅雄",
+        "白眼长翅雌", "白眼长翅雄",
+        "白眼残翅雌", "白眼残翅雄",
+        "黑檀体红眼长翅雌", "黑檀体红眼长翅雄",
+    };
+    static readonly string[] MODEL_LABELS = {
+        "野生型灰身红眼长翅 · 雌", "野生型灰身红眼长翅 · 雄",
+        "红眼残翅 · 雌", "红眼残翅 · 雄",
+        "白眼长翅 · 雌", "白眼长翅 · 雄",
+        "白眼残翅 · 雌", "白眼残翅 · 雄",
+        "黑檀体红眼长翅 · 雌", "黑檀体红眼长翅 · 雄",
+    };
 
     [MenuItem("FruitFlyViewer/Rebuild Viewer Scene")]
     public static void Build()
@@ -56,12 +74,12 @@ public static class FruitFlyViewerBuilder
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             BuildLighting();
-            var modelRoot = BuildModel(controller);
+            var view = BuildUI(null);
+            var modelRoot = BuildModel(controller, view);
             var cam = BuildCamera(modelRoot.transform);
-            var view = BuildUI(cam.GetComponent<FruitFlyOrbitCamera>());
-            // 让 View 绑定 animator / orbit
-            view.animator = modelRoot.GetComponentInChildren<Animator>();
+            ApplyUrpSetup(cam);
             view.orbit = cam.GetComponent<FruitFlyOrbitCamera>();
+            view.modelHost = modelRoot.transform;
             EditorUtility.SetDirty(view);
 
             Directory.CreateDirectory(Path.GetDirectoryName(SCENE));
@@ -71,6 +89,12 @@ public static class FruitFlyViewerBuilder
             // 预览渲染（编辑态灯光/相机已布置好，orbit 参数手动套到相机上）
             ApplyOrbitToCamera(cam.gameObject);
             CaptureCamera(cam, 1280, 720, PREVIEW);
+            // 清除 Editor 预览实例，避免保存进场景后与 Play 实例叠加
+            while (modelRoot.transform.childCount > 0)
+                UnityEngine.Object.DestroyImmediate(modelRoot.transform.GetChild(0).gameObject);
+            Log("cleaned preview instances, childCount=" + modelRoot.transform.childCount);
+            view.modelHost = modelRoot.transform;
+            EditorUtility.SetDirty(view);
 
             AssetDatabase.SaveAssets();
             Log("BUILD OK scene=" + SCENE);
@@ -239,72 +263,37 @@ public static class FruitFlyViewerBuilder
         return l;
     }
 
-    static GameObject BuildModel(AnimatorController controller)
+    static GameObject BuildModel(AnimatorController controller, FruitFlyViewerView view)
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(FBX);
-        if (prefab == null) throw new Exception("FBX prefab not found: " + FBX);
-
         var root = new GameObject("FruitFlyModel");
         root.transform.position = Vector3.zero;
-
-        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-        model.name = "FruitFly_closeup";
-        model.transform.SetParent(root.transform, false);
-        model.transform.localRotation = Quaternion.identity;
-        model.transform.localPosition = Vector3.zero;
-        model.transform.localScale = Vector3.one;
-
-        // 计算原始包围盒（世界系，root 在原点，此时即本地系）
-        Bounds b = new Bounds(); bool has = false;
-        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
-        {
-            if (!has) { b = r.bounds; has = true; } else b.Encapsulate(r.bounds);
-        }
-        Log("model bounds center=" + b.center.ToString("F3") + " size=" + b.size.ToString("F3") + " renderers=" + model.GetComponentsInChildren<Renderer>(true).Length);
-        if (!has) throw new Exception("model has no renderer");
-
-        float maxDim = Mathf.Max(b.size.x, b.size.y, b.size.z);
-        float scale = 2.6f / Mathf.Max(0.0001f, maxDim);
-        model.transform.localScale = Vector3.one * scale;
-        model.transform.localPosition = -b.center * scale;
-
         // 朝向：让头朝画面左前方（横轴为体长），绕 Y 摆一点更好看
         root.transform.rotation = Quaternion.Euler(0f, -20f, 0f);
 
-        ApplyViewerMaterials(model);
-
-        var animator = model.GetComponent<Animator>();
-        if (animator == null) animator = model.AddComponent<Animator>();
-        animator.runtimeAnimatorController = controller;
-        animator.applyRootMotion = false;
-        animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-        animator.updateMode = AnimatorUpdateMode.Normal;
-
-        foreach (var t in model.GetComponentsInChildren<Transform>(true))
+        var prefabs = new List<GameObject>();
+        var labels = new List<string>();
+        for (int i = 0; i < MODEL_FILES.Length; i++)
         {
-            if (t.GetComponent<Renderer>() != null)
+            string path = MODELS_DIR + "/" + MODEL_FILES[i] + ".glb";
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (go == null)
+                go = AssetDatabase.LoadAllAssetsAtPath(path).OfType<GameObject>().FirstOrDefault();
+            if (go == null)
             {
-                var mr = t.GetComponent<Renderer>();
-                mr.shadowCastingMode = ShadowCastingMode.On;
-                mr.receiveShadows = true;
-                var mats = mr.sharedMaterials;
-                if (t.name.StartsWith("wing_"))
-                {
-                    Log("WING " + t.name + " mats=" + string.Join(",", mats.Select(m => m != null ? m.name + ":" + m.shader.name + ":" + (m.HasProperty("_Color") ? m.GetColor("_Color").ToString() : "-") : "null")));
-                }
+                Log("WARN model prefab missing: " + path);
+                continue;
             }
+            prefabs.Add(go);
+            labels.Add(MODEL_LABELS[i]);
+            Log("model[" + prefabs.Count + "] " + MODEL_FILES[i] + " -> " + go.name);
         }
-        var allMats = model.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
-            .Where(m => m != null).GroupBy(m => m.name).Select(g => g.First());
-        foreach (var m in allMats)
-        {
-            Color c = m.HasProperty("_Color") ? m.GetColor("_Color") : Color.magenta;
-            float smooth = m.HasProperty("_Glossiness") ? m.GetFloat("_Glossiness") : -1f;
-            float metal = m.HasProperty("_Metallic") ? m.GetFloat("_Metallic") : -1f;
-            Log("MAT " + m.name + " shader=" + m.shader.name + " color=" + c + " gloss=" + smooth + " metal=" + metal +
-                " mode=" + (m.HasProperty("_Mode") ? m.GetFloat("_Mode").ToString() : "-") +
-                " tex=" + (m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null ? m.GetTexture("_MainTex").name : "-"));
-        }
+        if (prefabs.Count == 0) throw new Exception("no GLB model prefabs found in " + MODELS_DIR);
+
+        view.modelPrefabs = prefabs.ToArray();
+        view.modelLabels = labels.ToArray();
+        view.modelHost = root.transform;
+        view.ShowModel(0);
+        Log("view models bound: " + prefabs.Count);
         return root;
     }
 
@@ -417,6 +406,28 @@ public static class FruitFlyViewerBuilder
         return cam;
     }
 
+    /// <summary>URP 生效时：相机后处理数据 + ACES 全局 Volume + 背景预补偿 + 启动守卫（重建场景后保持 URP 正常显示）。</summary>
+    static void ApplyUrpSetup(Camera cam)
+    {
+        if (GraphicsSettings.currentRenderPipeline == null) return;
+        var data = cam.GetUniversalAdditionalCameraData();
+        if (data == null) data = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+        data.renderPostProcessing = true;
+        data.renderShadows = true;
+        data.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+        // ACES 压暗暗部：背景色预补偿，最终输出仍为原设计 #1B2028
+        cam.backgroundColor = new Color(0.233f, 0.260f, 0.290f, 1f);
+        var prof = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/URP/FFV_PostProfile.asset");
+        if (prof != null)
+        {
+            var vgo = new GameObject("FFV_PostVolume");
+            var v = vgo.AddComponent<Volume>();
+            v.isGlobal = true; v.priority = 10f; v.weight = 1f; v.sharedProfile = prof;
+        }
+        if (GameObject.Find("FFV_StartupGuard") == null)
+            new GameObject("FFV_StartupGuard").AddComponent<FruitFlyStartupGuard>();
+    }
+
     static void ApplyOrbitToCamera(GameObject camGo)
     {
         var orbit = camGo.GetComponent<FruitFlyOrbitCamera>();
@@ -446,37 +457,182 @@ public static class FruitFlyViewerBuilder
         var view = canvasGo.AddComponent<FruitFlyViewerView>();
 
         // 标题（左上）
-        Txt(canvasGo.transform, "Title", "高精度果蝇模型", 48, 36, 700, 56, 42, INK, TextAlignmentOptions.MidlineLeft);
+        Txt(canvasGo.transform, "Title", "高精度果蝇性状模型", 48, 36, 620, 56, 42, INK, TextAlignmentOptions.MidlineLeft);
         Txt(canvasGo.transform, "Hint",
-            "左键拖拽旋转  ·  右键拖拽平移  ·  滚轮缩放  ·  1 / 2 / 3 切换动画  ·  空格 暂停  ·  A 自动旋转  ·  R 重置视角",
-            48, 98, 1250, 32, 21, SUB, TextAlignmentOptions.MidlineLeft);
+            "左键拖拽旋转  ·  右键拖拽平移  ·  滚轮缩放  ·  ← / → 或 Q / E 切换性状  ·  A 自动旋转  ·  R 重置视角",
+            48, 98, 1350, 32, 21, SUB, TextAlignmentOptions.MidlineLeft);
 
-        // 底部状态文字
-        view.statusText = TxtBottom(canvasGo.transform, "Status", "当前动画：待机 · 播放中 · 自动旋转", 142, 760, 32, 20, SUB);
+        // 当前模型名（移到顶部右上，与标题同一行区间，互不重叠）
+        var nameGo = new GameObject("ModelName", typeof(RectTransform));
+        nameGo.transform.SetParent(canvasGo.transform, false);
+        var nameRt = nameGo.GetComponent<RectTransform>();
+        nameRt.anchorMin = new Vector2(1, 1); nameRt.anchorMax = new Vector2(1, 1);
+        nameRt.pivot = new Vector2(1, 1);
+        nameRt.anchoredPosition = new Vector2(-48, -36);
+        nameRt.sizeDelta = new Vector2(820, 56);
+        var nameTmp = nameGo.AddComponent<TextMeshProUGUI>();
+        if (FONT_ASSET != null) nameTmp.font = FONT_ASSET;
+        nameTmp.fontSize = 28; nameTmp.color = INK;
+        nameTmp.text = "野生型灰身红眼长翅 · 雌   (1/10)";
+        nameTmp.alignment = TextAlignmentOptions.MidlineRight;
+        nameTmp.raycastTarget = false; nameTmp.enableWordWrapping = false;
+        view.labelModelName = nameTmp;
 
-        // 底部控制条
-        var bar = new GameObject("ControlBar", typeof(RectTransform), typeof(Image));
-        bar.transform.SetParent(canvasGo.transform, false);
-        var barRt = bar.GetComponent<RectTransform>();
-        barRt.anchorMin = new Vector2(0.5f, 0f);
-        barRt.anchorMax = new Vector2(0.5f, 0f);
-        barRt.pivot = new Vector2(0.5f, 0f);
-        barRt.anchoredPosition = new Vector2(0, 48);
-        barRt.sizeDelta = new Vector2(810, 76);
-        var barImg = bar.GetComponent<Image>();
-        barImg.color = new Color(0.114f, 0.145f, 0.19f, 0.94f);
-        barImg.raycastTarget = false;
-        if (ROUND_SPRITE != null) { barImg.sprite = ROUND_SPRITE; barImg.type = Image.Type.Sliced; }
-        AddOutline(bar, LINE, 1f);
+        // 自动旋转按钮（移到右上第二行，避免与提示文字和模型名重叠）
+        var rotGo = new GameObject("Btn_AutoRotate", typeof(RectTransform), typeof(Image));
+        rotGo.transform.SetParent(canvasGo.transform, false);
+        var rotRt = rotGo.GetComponent<RectTransform>();
+        rotRt.anchorMin = new Vector2(1, 1); rotRt.anchorMax = new Vector2(1, 1);
+        rotRt.pivot = new Vector2(1, 1);
+        rotRt.anchoredPosition = new Vector2(-48, -108);
+        rotRt.sizeDelta = new Vector2(228, 44);
+        var rotImg = rotGo.GetComponent<Image>();
+        rotImg.color = BTN_BG; rotImg.raycastTarget = true;
+        if (ROUND_SPRITE != null) { rotImg.sprite = ROUND_SPRITE; rotImg.type = Image.Type.Sliced; }
+        AddOutline(rotGo, LINE, 1f);
+        view.btnAutoRotate = rotGo.AddComponent<Button>();
+        view.btnAutoRotate.targetGraphic = rotImg;
+        var rotLbl = new GameObject("Label", typeof(RectTransform));
+        rotLbl.transform.SetParent(rotGo.transform, false);
+        var rotLrt = rotLbl.GetComponent<RectTransform>();
+        rotLrt.anchorMin = Vector2.zero; rotLrt.anchorMax = Vector2.one;
+        rotLrt.offsetMin = Vector2.zero; rotLrt.offsetMax = Vector2.zero;
+        var rotTmp = rotLbl.AddComponent<TextMeshProUGUI>();
+        if (FONT_ASSET != null) rotTmp.font = FONT_ASSET;
+        rotTmp.fontSize = 22; rotTmp.color = BTN_TXT; rotTmp.text = "自动旋转：开";
+        rotTmp.alignment = TextAlignmentOptions.Midline;
+        rotTmp.raycastTarget = false; rotTmp.enableWordWrapping = false;
+        view.labelAutoRotate = rotTmp;
 
-        view.btnIdle = MakeButton(barRt, "Btn_Idle", "待机", 20, 16, 118, 44, out view.labelIdle);
-        view.btnWalk = MakeButton(barRt, "Btn_Walk", "行走", 152, 16, 118, 44, out view.labelWalk);
-        view.btnWingbeat = MakeButton(barRt, "Btn_Wingbeat", "振翅", 284, 16, 118, 44, out view.labelWingbeat);
-        view.btnPause = MakeButton(barRt, "Btn_Pause", "暂停", 430, 16, 118, 44, out view.labelPause);
-        view.btnAutoRotate = MakeButton(barRt, "Btn_AutoRotate", "自动旋转：开", 562, 16, 228, 44, out view.labelAutoRotate);
+        // 左右切换按钮（画面两侧中部）
+        view.btnPrevModel = MakeSideButton(canvasGo.transform, "Btn_PrevModel", "上一个", 0, 56, 96, 96, out _);
+        view.btnNextModel = MakeSideButton(canvasGo.transform, "Btn_NextModel", "下一个", 1, 56, 96, 96, out _);
+
+        // 底部性状表：5 行 × 2 列（雌/雄），项目所需全部 10 种组合，点击即切换
+        BuildTraitTable(canvasGo.transform, view);
 
         view.orbit = orbit;
         return view;
+    }
+
+    static void BuildTraitTable(Transform canvas, FruitFlyViewerView view)
+    {
+        // 一行放两个性状组合，总高约原来的 1/3，贴底不挡模型
+        const float panelW = 1000f, panelH = 94f, bottomY = 10f;
+        var panel = new GameObject("TraitTable", typeof(RectTransform), typeof(Image));
+        panel.transform.SetParent(canvas, false);
+        var prt = panel.GetComponent<RectTransform>();
+        prt.anchorMin = new Vector2(0.5f, 0f); prt.anchorMax = new Vector2(0.5f, 0f);
+        prt.pivot = new Vector2(0.5f, 0f);
+        prt.anchoredPosition = new Vector2(0, bottomY);
+        prt.sizeDelta = new Vector2(panelW, panelH);
+        var pimg = panel.GetComponent<Image>();
+        pimg.color = new Color(0.106f, 0.133f, 0.176f, 0.94f);
+        pimg.raycastTarget = false;
+        if (ROUND_SPRITE != null) { pimg.sprite = ROUND_SPRITE; pimg.type = Image.Type.Sliced; }
+        AddOutline(panel, LINE, 1f);
+
+        string[] combos = {
+            "野生型灰身红眼长翅", "灰身红眼残翅", "灰身白眼长翅", "灰身白眼残翅", "黑檀体红眼长翅"
+        };
+        var btns = new Button[10];
+        for (int r = 0; r < 3; r++)
+        {
+            float rowTop = 8 + r * 28;
+            for (int c = 0; c < 2; c++)
+            {
+                int comboIdx = r * 2 + c;
+                if (comboIdx >= combos.Length) continue;
+                float gx = 14 + c * 492;
+                TxtOn(panel.transform, "RowLabel_" + comboIdx, combos[comboIdx], gx, rowTop, 296, 24, 16, INK, TextAlignmentOptions.MidlineLeft);
+                for (int s = 0; s < 2; s++)
+                {
+                    int modelIdx = comboIdx * 2 + s;
+                    btns[modelIdx] = MakeTableCell(panel.transform, "Trait_" + modelIdx, s == 0 ? "雌" : "雄",
+                        gx + 300 + s * 94, rowTop, 88, 24, modelIdx, view);
+                }
+            }
+        }
+        view.traitButtons = btns;
+    }
+
+    static Button MakeTableCell(Transform panel, string name, string label, float x, float rowTop, float w, float h,
+        int modelIdx, FruitFlyViewerView view)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(panel, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(0, 1);
+        rt.pivot = new Vector2(0, 1);
+        rt.anchoredPosition = new Vector2(x, -rowTop);
+        rt.sizeDelta = new Vector2(w, h);
+        var img = go.GetComponent<Image>();
+        img.color = BTN_BG; img.raycastTarget = true;
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        var lg = new GameObject("Label", typeof(RectTransform));
+        lg.transform.SetParent(go.transform, false);
+        var lrt = lg.GetComponent<RectTransform>();
+        lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+        var t = lg.AddComponent<TextMeshProUGUI>();
+        if (FONT_ASSET != null) t.font = FONT_ASSET;
+        t.fontSize = 20; t.color = BTN_TXT; t.text = label;
+        t.alignment = TextAlignmentOptions.Midline;
+        t.raycastTarget = false; t.enableWordWrapping = false;
+        return btn;
+    }
+
+    static TextMeshProUGUI TxtOn(Transform parent, string name, string text, float x, float top, float w, float h,
+        float size, Color color, TextAlignmentOptions align)
+    {
+        var go = new GameObject(name, typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(0, 1);
+        rt.pivot = new Vector2(0, 1);
+        rt.anchoredPosition = new Vector2(x, -top);
+        rt.sizeDelta = new Vector2(w, h);
+        var t = go.AddComponent<TextMeshProUGUI>();
+        if (FONT_ASSET != null) t.font = FONT_ASSET;
+        t.fontSize = size; t.color = color; t.text = text;
+        t.alignment = align; t.raycastTarget = false; t.enableWordWrapping = false;
+        return t;
+    }
+
+    static Button MakeSideButton(Transform canvas, string name, string label, int side, float margin, float w, float h,
+        out TMP_Text labelOut)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        go.transform.SetParent(canvas, false);
+        var rt = go.GetComponent<RectTransform>();
+        rt.anchorMin = new Vector2(side, 0.5f);
+        rt.anchorMax = new Vector2(side, 0.5f);
+        rt.pivot = new Vector2(side == 0 ? 0f : 1f, 0.5f);
+        rt.anchoredPosition = new Vector2(side == 0 ? margin : -margin, 0f);
+        rt.sizeDelta = new Vector2(w, h);
+        var img = go.GetComponent<Image>();
+        img.color = BTN_BG;
+        img.raycastTarget = true;
+        if (ROUND_SPRITE != null) { img.sprite = ROUND_SPRITE; img.type = Image.Type.Sliced; }
+        AddOutline(go, LINE, 1f);
+        var btn = go.AddComponent<Button>();
+        btn.targetGraphic = img;
+        var lg = new GameObject("Label", typeof(RectTransform));
+        lg.transform.SetParent(go.transform, false);
+        var lrt = lg.GetComponent<RectTransform>();
+        lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = Vector2.zero; lrt.offsetMax = Vector2.zero;
+        var t = lg.AddComponent<TextMeshProUGUI>();
+        if (FONT_ASSET != null) t.font = FONT_ASSET;
+        t.fontSize = 22;
+        t.color = BTN_TXT;
+        t.text = label;
+        t.alignment = TextAlignmentOptions.Midline;
+        t.raycastTarget = false;
+        t.enableWordWrapping = false;
+        labelOut = t;
+        return btn;
     }
 
     static TextMeshProUGUI Txt(Transform parent, string name, string text, float x, float y, float w, float h,

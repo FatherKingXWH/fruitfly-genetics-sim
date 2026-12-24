@@ -20,3 +20,9 @@
 /*.unitypackage
 /临时
 /临时.zip
+
+# snapshot sync exclusions
+/Recordings/
+/Assets/FruitFlyViewer/Models/*.zip
+
+/UIElementsSchema
