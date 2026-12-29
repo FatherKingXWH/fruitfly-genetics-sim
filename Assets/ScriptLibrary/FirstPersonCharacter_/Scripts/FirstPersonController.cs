@@ -43,7 +43,7 @@ public class FirstPersonController : MonoBehaviour
     [SerializeField]
     private float m_StepInterval;
     /// <summary>
-    /// ¾²Òô
+    /// é™éŸ³
     /// </summary>
     public bool m_IsMute=true;
     [SerializeField]
@@ -117,7 +117,7 @@ public class FirstPersonController : MonoBehaviour
     }
 
     /// <summary>
-    /// ÉèÖÃÉãÏñ»úÎ»ÖÃ
+    /// è®¾ç½®æ‘„åƒæœºä½ç½®
     /// </summary>
     /// <param name="pos"></param>
     public void SetLocalPosition(Vector3 pos)
@@ -127,7 +127,7 @@ public class FirstPersonController : MonoBehaviour
         GetComponent<CharacterController>().enabled = true;
     }
     /// <summary>
-    /// ÉèÖÃ½ÇÉ«ºÍÉãÏñ»úËÄÔªÊı
+    /// è®¾ç½®è§’è‰²å’Œæ‘„åƒæœºå››å…ƒæ•°
     /// </summary>
     /// <param name="characterRot"></param>
     /// <param name="cameraRot"></param>
@@ -136,7 +136,7 @@ public class FirstPersonController : MonoBehaviour
         m_MouseLook.SetRotation(transform, m_Camera.transform,characterRot,  cameraRot);
     }
     /// <summary>
-    /// »ñÈ¡½ÇÉ«ºÍÉãÏñ»úËÄÔªÊı
+    /// è·å–è§’è‰²å’Œæ‘„åƒæœºå››å…ƒæ•°
     /// </summary>
     /// <returns></returns>
     public (Quaternion characterRot, Quaternion cameraRot) GetLocalRotations()
@@ -156,10 +156,9 @@ public class FirstPersonController : MonoBehaviour
 
     private void FixedUpdate()
     {
-        //if (this.enabled==false)
-        //{
-        //    return;
-        //}
+        // è§’è‰²æ§åˆ¶å™¨æœªå¯ç”¨æ—¶ï¼ˆå…³å¡æµç¨‹å°šæœªæ”¾å¼€ç§»åŠ¨ï¼‰ä¸è¦è°ƒç”¨ Move / è¯»æ§åˆ¶å™¨çŠ¶æ€ï¼Œå¦åˆ™æ¯å¸§åˆ· warning
+        if (m_CharacterController == null || !m_CharacterController.enabled || !m_CharacterController.gameObject.activeInHierarchy)
+            return;
         float speed;
 
         GetInput(out speed);
